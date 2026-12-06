@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: mathflow-portfolio
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: MATHFLOW_DEMO_PASSWORD
+        sync: false

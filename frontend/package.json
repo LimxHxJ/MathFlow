@@ -1,0 +1,23 @@
+{
+  "name": "mathflow-frontend",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "katex": "^0.16.22"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@types/katex": "^0.16.7",
+    "typescript": "~5.7.3",
+    "vite": "^6.4.0"
+  }
+}

@@ -1,0 +1,3 @@
+﻿concept_code,kind,prompt,options,answer,explanation,difficulty,source,intent,expected_seconds
+C001,numeric,두 다항식 $2x+x$의 x 계수는?,[],3,동류항을 더하면 $3x$,1,자체 제작,동류항 이해,60
+C003,choice,$x^2-9=0$의 양의 근은?,"[{""id"":""1"",""text"":""$3$""},{""id"":""2"",""text"":""$9$""}]",1,$x=\pm3$이므로 양의 근은 $3$이다.,1,자체 제작,이차방정식 풀이,60
