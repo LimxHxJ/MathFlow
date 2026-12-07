@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, func, update, delete, or_
 from sqlalchemy.orm import Session as DBSession
-from .db import Base, engine, SessionLocal, get_db
+from .db import Base, engine, SessionLocal, get_db, POSTGRES
 from .models import *
 from .security import current_user, require, verify_password, issue, bearer, digest, hash_password
 from .seed import seed
@@ -18,12 +18,26 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+def validate_hosted_config():
+    if os.getenv('VERCEL')=='1':
+        if not POSTGRES or os.getenv('MATHFLOW_HOSTED_DEMO')!='1':
+            raise RuntimeError('Vercel requires PostgreSQL and hosted demo mode.')
+        secret=os.getenv('MATHFLOW_DEMO_PASSWORD','')
+        if not 16 <= len(secret) <= 128 or secret=='mathflow-demo':
+            raise RuntimeError('Hosted demo requires a private 16–128 character password.')
+
+validate_hosted_config()
+
 @asynccontextmanager
 async def lifespan(app):
     hosted=os.getenv('MATHFLOW_HOSTED_DEMO')=='1'
     secret=os.getenv('MATHFLOW_DEMO_PASSWORD','')
     if hosted and (len(secret)<16 or len(secret)>128 or secret=='mathflow-demo'):
         raise RuntimeError('Hosted demo requires MATHFLOW_DEMO_PASSWORD (16–128 characters).')
+    if POSTGRES:
+        # Hosted schema and sample data are initialized separately, never on request startup.
+        yield
+        return
     Base.metadata.create_all(engine)
     migrate(engine)
     with SessionLocal() as db:
@@ -43,7 +57,7 @@ async def lifespan(app):
     migrate(engine)
     yield
 
-app = FastAPI(title='MathFlow API', version='1.0.1', lifespan=lifespan)
+app = FastAPI(title='MathFlow API', version='1.0.0', lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv('MATHFLOW_CORS_ORIGINS','http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173').split(',') if x.strip()],allow_methods=['*'],allow_headers=['*'])
 from fastapi import APIRouter
 r=APIRouter(prefix='/api/v1')
@@ -146,7 +160,14 @@ class DraftInput(BaseModel):
     revision: int | None = Field(default=None,ge=0)
 
 @r.get('/health')
-def health(): return {'status':'ok','version':'1.0.1','showcase':os.getenv('MATHFLOW_SHOWCASE')=='1'}
+def health():
+    if POSTGRES:
+        from sqlalchemy.exc import SQLAlchemyError
+        try:
+            with SessionLocal() as db:
+                if not db.scalar(select(User.id).limit(1)): fail(503,'Database initialization required.')
+        except SQLAlchemyError: fail(503,'Database unavailable or not initialized.')
+    return {'status':'ok','version':'1.0.0','showcase':os.getenv('MATHFLOW_SHOWCASE')=='1'}
 @r.post('/auth/login')
 def login(body:Login,db:DBSession=Depends(get_db)):
     u=db.scalar(select(User).where(User.username==body.username))

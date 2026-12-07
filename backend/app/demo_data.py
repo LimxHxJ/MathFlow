@@ -25,7 +25,7 @@ def main():
     print('이 데이터는 실제 학생의 활동이나 학습 효과를 나타내지 않습니다.')
 
 
-def populate():
+def populate(session_factory=None, initialize=True):
     from sqlalchemy import select
     from .db import Base,engine,SessionLocal
     from .models import User,Classroom,Concept,QuestionVersion,Assignment,AssignmentItem,Recipient,Answer,PracticeAttempt
@@ -34,10 +34,12 @@ def populate():
     from .migrate import migrate
     from .adaptive_learning import PlanInput,CreatePlan,ReleaseInput,build_preview,create,release
     from .main import answer_correct
-    Base.metadata.create_all(engine);migrate(engine)
+    if initialize:
+        Base.metadata.create_all(engine);migrate(engine)
     def stamp(days=0,hours=0): return (datetime.now(timezone.utc)-timedelta(days=days,hours=hours)).isoformat(timespec='seconds')
-    with SessionLocal() as db:
-        seed(db);seed_cms(db);migrate(engine)
+    with (session_factory or SessionLocal)() as db:
+        seed(db);seed_cms(db)
+        if initialize: migrate(engine)
         teacher=db.scalar(select(User).where(User.username=='teacher'))
         students=list(db.scalars(select(User).where(User.role=='student').order_by(User.id)))
         cls=db.scalar(select(Classroom)); concepts={c.code:c for c in db.scalars(select(Concept))}
@@ -86,6 +88,6 @@ def populate():
                 v=db.get(QuestionVersion,item.question_version_id)
                 db.add(PracticeAttempt(student_id=student.id,source_answer_id=ans.id,question_version_id=v.id,mode='retry',status='submitted',response=v.answer,is_correct=True,elapsed_seconds=35+i*10,created_at=stamp(1),submitted_at=stamp(1)))
         db.commit()
-    engine.dispose()
+    if initialize: engine.dispose()
 
 if __name__=='__main__': main()

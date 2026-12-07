@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Text, Integer, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, JSON
+from sqlalchemy import String, Text, Integer, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, JSON, Index, false
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
@@ -59,7 +59,7 @@ class Question(Base):
 
 class QuestionVersion(Base):
     __tablename__ = 'question_versions'
-    __table_args__ = (UniqueConstraint('question_id','version'), CheckConstraint('difficulty between 1 and 5'), CheckConstraint("kind in ('choice','numeric','boolean')"))
+    __table_args__ = (UniqueConstraint('question_id','version'), CheckConstraint('difficulty between 1 and 5'), CheckConstraint("kind in ('choice','numeric','boolean')"), Index('ix_question_versions_seed_key','seed_key',unique=True))
     id: Mapped[int] = mapped_column(primary_key=True)
     question_id: Mapped[int] = mapped_column(ForeignKey('questions.id'), index=True)
     version: Mapped[int] = mapped_column(Integer)
@@ -117,7 +117,7 @@ class Answer(Base):
     response: Mapped[str] = mapped_column(Text, default='')
     is_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     elapsed_seconds: Mapped[int] = mapped_column(Integer, default=0)
-    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
+    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 class PracticeAttempt(Base):
     __tablename__ = 'practice_attempts'

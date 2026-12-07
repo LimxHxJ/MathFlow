@@ -1,6 +1,8 @@
 from sqlalchemy import inspect
 
 def migrate(engine):
+    if engine.dialect.name != "sqlite":
+        return  # PostgreSQL starts from the current ORM schema; future migrations are explicit.
     # Existing v0.1/v0.2 content remains approved; no deletion or ID changes.
     additions={
       'assignment_recipients': {'revision':'INTEGER NOT NULL DEFAULT 0'},

@@ -1,11 +1,12 @@
 from sqlalchemy import select
+import os
 from .models import *
 from .security import hash_password
 
 def seed(db):
     if db.scalar(select(User.id).limit(1)):
         return
-    password = hash_password('mathflow-demo')
+    password = hash_password(os.getenv('MATHFLOW_DEMO_PASSWORD','mathflow-demo') if os.getenv('MATHFLOW_HOSTED_DEMO')=='1' else 'mathflow-demo')
     teacher = User(username='teacher',name='김수학 선생님',role='teacher',password_hash=password)
     admin = User(username='admin',name='콘텐츠 관리자',role='admin',password_hash=password)
     students = [User(username=f'student{i}',name=f'학생 {chr(64+i)}',role='student',password_hash=password) for i in range(1,6)]

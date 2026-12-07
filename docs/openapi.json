@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MathFlow API",
-    "version": "1.0.1"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/v1/health": {
@@ -307,8 +307,7 @@
               }
             }
           }
-        },
-        "description": "전체 학생 계정 조회 (로그인 여부 무관). username 지정 시 정확히 일치하는 계정만 조회. 교사 전용, 가상 데모 환경용."
+        }
       }
     },
     "/api/v1/questions": {
