@@ -180,7 +180,11 @@ def logout(u=Depends(current_user),cred=Depends(bearer),db:DBSession=Depends(get
     db.execute(delete(Session).where(Session.token_hash==digest(cred.credentials))); db.commit(); return Response(status_code=204)
 @r.get('/concepts')
 def concepts(u=Depends(current_user),db:DBSession=Depends(get_db)):
-    return [{'id':c.id,'code':c.code,'name':c.name,'unit':c.unit,'course':c.course,'grade':c.grade,'school_level':c.school_level,'subunit':c.subunit,'prerequisites':list(db.scalars(select(Prerequisite.prerequisite_id).where(Prerequisite.concept_id==c.id)))} for c in db.scalars(select(Concept).order_by(Concept.id))]
+    rows=list(db.scalars(select(Concept).order_by(Concept.id)))
+    prerequisites={}
+    for cid,pid in db.execute(select(Prerequisite.concept_id,Prerequisite.prerequisite_id).order_by(Prerequisite.concept_id,Prerequisite.prerequisite_id)):
+        prerequisites.setdefault(cid,[]).append(pid)
+    return [{'id':c.id,'code':c.code,'name':c.name,'unit':c.unit,'course':c.course,'grade':c.grade,'school_level':c.school_level,'subunit':c.subunit,'prerequisites':prerequisites.get(c.id,[])} for c in rows]
 @r.get('/teacher/classes')
 def classes(u=Depends(require('teacher')),db:DBSession=Depends(get_db)):
     return [{**class_json(c),'student_count':db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.classroom_id==c.id))} for c in db.scalars(select(Classroom).where(Classroom.teacher_id==u.id))]
@@ -210,14 +214,17 @@ def enroll(cid:int,body:EnrollmentInput,u=Depends(require('teacher')),db:DBSessi
     db.add(Enrollment(classroom_id=cid,student_id=s.id)); db.commit(); return user_json(s)
 @r.get('/questions')
 def questions(concept_id:int|None=None,difficulty:int|None=None,u=Depends(require('teacher','admin')),db:DBSession=Depends(get_db)):
-    result=[]
-    for q in db.scalars(select(Question).order_by(Question.id)):
-        if not q.active and u.role!='admin': continue
-        v=latest(db,q.id)
-        if u.role=='teacher' and v.review_status!='approved': continue
-        if (concept_id and v.concept_id!=concept_id) or (difficulty and v.difficulty!=difficulty): continue
-        result.append({**question_json(v),'active':q.active})
-    return result
+    # Select latest version before applying review and content filters.
+    newest=select(QuestionVersion.question_id,func.max(QuestionVersion.version).label('version')).group_by(QuestionVersion.question_id).subquery()
+    stmt=(select(Question,QuestionVersion)
+          .join(newest,newest.c.question_id==Question.id)
+          .join(QuestionVersion,(QuestionVersion.question_id==newest.c.question_id)&(QuestionVersion.version==newest.c.version))
+          .order_by(Question.id))
+    if u.role!='admin': stmt=stmt.where(Question.active.is_(True))
+    if u.role=='teacher': stmt=stmt.where(QuestionVersion.review_status=='approved')
+    if concept_id: stmt=stmt.where(QuestionVersion.concept_id==concept_id)
+    if difficulty: stmt=stmt.where(QuestionVersion.difficulty==difficulty)
+    return [{**question_json(v),'active':q.active} for q,v in db.execute(stmt)]
 
 def validate_question(db,b):
     if not all(x.strip() for x in (b.prompt,b.answer,b.explanation,b.source)): fail(422,'문제, 정답, 해설, 출처를 입력하세요.')
